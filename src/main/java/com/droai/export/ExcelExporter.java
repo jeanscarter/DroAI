@@ -31,7 +31,8 @@ public class ExcelExporter {
     private static byte[] LOGO_BYTES = null;
 
     /**
-     * Obtiene los bytes del logo oficial de DroActiva desde src/main/resources/images/logo.png
+     * Obtiene los bytes del logo oficial de DroActiva desde
+     * src/main/resources/images/logo.png
      * o desde el classpath del JAR.
      */
     private static synchronized byte[] getLogoDroActivaBytes() {
@@ -45,14 +46,15 @@ public class ExcelExporter {
                 LOGO_BYTES = is.readAllBytes();
                 return LOGO_BYTES;
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
 
         // 2. Intentar desde ruta explícita en el proyecto
-        File[] candidateFiles = new File[]{
-            new File("C:\\Users\\jeancarlos\\Documents\\Proyectos\\dro-ai\\src\\main\\resources\\images\\logo.png"),
-            new File("src/main/resources/images/logo.png"),
-            new File("src/main/resources/logo.png"),
-            new File("Logo.png")
+        File[] candidateFiles = new File[] {
+                new File("C:\\Users\\jeancarlos\\Documents\\Proyectos\\dro-ai\\src\\main\\resources\\images\\logo.png"),
+                new File("src/main/resources/images/logo.png"),
+                new File("src/main/resources/logo.png"),
+                new File("Logo.png")
         };
 
         for (File f : candidateFiles) {
@@ -60,7 +62,8 @@ public class ExcelExporter {
                 try (FileInputStream fis = new FileInputStream(f)) {
                     LOGO_BYTES = fis.readAllBytes();
                     return LOGO_BYTES;
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                }
             }
         }
 
@@ -68,7 +71,8 @@ public class ExcelExporter {
     }
 
     /**
-     * Inserta el logo oficial de DroActiva en la hoja Excel en el rango de celdas especificado.
+     * Inserta el logo oficial de DroActiva en la hoja Excel en el rango de celdas
+     * especificado.
      */
     public static void insertarLogoDroActiva(Workbook wb, Sheet sheet, int col1, int row1, int col2, int row2) {
         try {
@@ -499,7 +503,8 @@ public class ExcelExporter {
     }
 
     /**
-     * Exporta la Matriz de Ventas completa con las 40 columnas exactas del reporte de referencia (MatrizVentas_YYYYMMDD_HHmmss.xlsx).
+     * Exporta la Matriz de Ventas completa con las 40 columnas exactas del reporte
+     * de referencia (MatrizVentas_YYYYMMDD_HHmmss.xlsx).
      */
     public File exportMatrizVentas(List<MatrizVentasRow> listado, boolean isBs) throws IOException {
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
@@ -602,7 +607,8 @@ public class ExcelExporter {
     }
 
     /**
-     * Exporta el reporte de Unidades y Valores por Proveedor con formato oficial de DroActiva (18 columnas).
+     * Exporta el reporte de Unidades y Valores por Proveedor con formato oficial de
+     * DroActiva (19 columnas).
      */
     public File exportUnidadesValores(List<MatrizVentasRow> listado, boolean isBs) throws IOException {
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
@@ -612,7 +618,8 @@ public class ExcelExporter {
         List<MatrizVentasRow> sorted = new ArrayList<>(listado != null ? listado : List.of());
         sorted.sort((a, b) -> {
             int c = safeStr(a.getFecha()).compareTo(safeStr(b.getFecha()));
-            if (c != 0) return c;
+            if (c != 0)
+                return c;
             return safeStr(a.getNumero()).compareTo(safeStr(b.getNumero()));
         });
 
@@ -655,10 +662,10 @@ public class ExcelExporter {
             titleCell.setCellStyle(titleStyle);
 
             // Fila de resumen de totales superiores (Fila 5, index 5)
-            // total de Cantidad en col 16 y total de Total Renglon en col 17
+            // total de Cantidad en col 17 y total de Total Renglon en col 18
             Row totalSummaryRow = sheet.createRow(5);
-            Cell cellSumCant = totalSummaryRow.createCell(16);
-            Cell cellSumVal = totalSummaryRow.createCell(17);
+            Cell cellSumCant = totalSummaryRow.createCell(17);
+            Cell cellSumVal = totalSummaryRow.createCell(18);
 
             double totalCant = 0;
             double totalMonto = 0;
@@ -692,7 +699,8 @@ public class ExcelExporter {
 
             String[] headers = {
                     "Numero", "Mes", "Fecha", "Proveedor", "Cod Cliente", "Rif", "Razon Social",
-                    "Grupo", "Condicion de Pago", "Origen", "Nombre Vendedor", "Zona", "Ciudad", "Cod Prov", "Cod Art",
+                    "Grupo", "Condicion de Pago", "Origen", "Nombre Vendedor", "Usuario Web", "Zona", "Ciudad",
+                    "Cod Prov", "Cod Art",
                     "Descripcion Art", "Cantidad", "Total Renglon"
             };
 
@@ -700,7 +708,7 @@ public class ExcelExporter {
             // Reemplaza autoSizeColumn que no funciona con streaming y consume mucha RAM
             int[] colWidths = {
                     3800, 3200, 3200, 7000, 3800, 4200, 8000,
-                    4500, 5500, 4000, 5500, 3800, 3800, 3500, 3200,
+                    4500, 5500, 4000, 5500, 6500, 3800, 3800, 3500, 3200,
                     9000, 3200, 4500
             };
             for (int i = 0; i < colWidths.length; i++) {
@@ -748,25 +756,64 @@ public class ExcelExporter {
 
                 double divFactor = isBs ? 1.0 : (r.getTasa() > 0 ? r.getTasa() : 1.0);
 
-                Cell c0 = row.createCell(0); c0.setCellValue(safeStr(r.getNumero())); c0.setCellStyle(textStyle);
-                Cell c1 = row.createCell(1); c1.setCellValue(safeStr(r.getMes())); c1.setCellStyle(textStyle);
-                Cell c2 = row.createCell(2); c2.setCellValue(safeStr(r.getFecha())); c2.setCellStyle(textStyle);
-                Cell c3 = row.createCell(3); c3.setCellValue(safeStr(r.getNombreProveedor())); c3.setCellStyle(textStyle);
-                Cell c4 = row.createCell(4); c4.setCellValue(safeStr(r.getCodCliente())); c4.setCellStyle(textStyle);
-                Cell c5 = row.createCell(5); c5.setCellValue(safeStr(r.getCiRif())); c5.setCellStyle(textStyle);
-                Cell c6 = row.createCell(6); c6.setCellValue(safeStr(r.getNombreRazonSocial())); c6.setCellStyle(textStyle);
-                Cell c7 = row.createCell(7); c7.setCellValue(safeStr(r.getGrupoCliente())); c7.setCellStyle(textStyle);
-                Cell c8 = row.createCell(8); c8.setCellValue(safeStr(r.getCondicionPago())); c8.setCellStyle(textStyle);
-                Cell c9 = row.createCell(9); c9.setCellValue(safeStr(r.getOrigen())); c9.setCellStyle(textStyle);
-                Cell c10 = row.createCell(10); c10.setCellValue(safeStr(r.getNombreVendedor())); c10.setCellStyle(textStyle);
-                Cell c11 = row.createCell(11); c11.setCellValue(safeStr(r.getZona())); c11.setCellStyle(textStyle);
-                Cell c12 = row.createCell(12); c12.setCellValue(safeStr(r.getCiudad())); c12.setCellStyle(textStyle);
-                Cell c13 = row.createCell(13); c13.setCellValue(safeStr(r.getCodProv())); c13.setCellStyle(textStyle);
-                Cell c14 = row.createCell(14); c14.setCellValue(safeStr(r.getCodigoArt())); c14.setCellStyle(textStyle);
-                Cell c15 = row.createCell(15); c15.setCellValue(safeStr(r.getDescripcion())); c15.setCellStyle(textStyle);
+                Cell c0 = row.createCell(0);
+                c0.setCellValue(safeStr(r.getNumero()));
+                c0.setCellStyle(textStyle);
+                Cell c1 = row.createCell(1);
+                c1.setCellValue(safeStr(r.getMes()));
+                c1.setCellStyle(textStyle);
+                Cell c2 = row.createCell(2);
+                c2.setCellValue(safeStr(r.getFecha()));
+                c2.setCellStyle(textStyle);
+                Cell c3 = row.createCell(3);
+                c3.setCellValue(safeStr(r.getNombreProveedor()));
+                c3.setCellStyle(textStyle);
+                Cell c4 = row.createCell(4);
+                c4.setCellValue(safeStr(r.getCodCliente()));
+                c4.setCellStyle(textStyle);
+                Cell c5 = row.createCell(5);
+                c5.setCellValue(safeStr(r.getCiRif()));
+                c5.setCellStyle(textStyle);
+                Cell c6 = row.createCell(6);
+                c6.setCellValue(safeStr(r.getNombreRazonSocial()));
+                c6.setCellStyle(textStyle);
+                Cell c7 = row.createCell(7);
+                c7.setCellValue(safeStr(r.getGrupoCliente()));
+                c7.setCellStyle(textStyle);
+                Cell c8 = row.createCell(8);
+                c8.setCellValue(safeStr(r.getCondicionPago()));
+                c8.setCellStyle(textStyle);
+                Cell c9 = row.createCell(9);
+                c9.setCellValue(safeStr(r.getOrigen()));
+                c9.setCellStyle(textStyle);
+                Cell c10 = row.createCell(10);
+                c10.setCellValue(safeStr(r.getNombreVendedor()));
+                c10.setCellStyle(textStyle);
+                Cell c11 = row.createCell(11);
+                c11.setCellValue(safeStr(r.getUsuarioWeb()));
+                c11.setCellStyle(textStyle);
+                Cell c12 = row.createCell(12);
+                c12.setCellValue(safeStr(r.getZona()));
+                c12.setCellStyle(textStyle);
+                Cell c13 = row.createCell(13);
+                c13.setCellValue(safeStr(r.getCiudad()));
+                c13.setCellStyle(textStyle);
+                Cell c14 = row.createCell(14);
+                c14.setCellValue(safeStr(r.getCodProv()));
+                c14.setCellStyle(textStyle);
+                Cell c15 = row.createCell(15);
+                c15.setCellValue(safeStr(r.getCodigoArt()));
+                c15.setCellStyle(textStyle);
+                Cell c16 = row.createCell(16);
+                c16.setCellValue(safeStr(r.getDescripcion()));
+                c16.setCellStyle(textStyle);
 
-                Cell c16 = row.createCell(16); c16.setCellValue(r.getCantidad()); c16.setCellStyle(numStyle);
-                Cell c17 = row.createCell(17); c17.setCellValue(r.getRenglonDg() / divFactor); c17.setCellStyle(currencyStyle);
+                Cell c17 = row.createCell(17);
+                c17.setCellValue(r.getCantidad());
+                c17.setCellStyle(numStyle);
+                Cell c18 = row.createCell(18);
+                c18.setCellValue(r.getRenglonDg() / divFactor);
+                c18.setCellStyle(currencyStyle);
             }
 
             // Inmovilizar paneles (Encabezado fijo)
@@ -774,7 +821,7 @@ public class ExcelExporter {
 
             // Auto-filtro en la fila de encabezados
             if (rowIdx > 7) {
-                sheet.setAutoFilter(new CellRangeAddress(6, rowIdx - 1, 0, 17));
+                sheet.setAutoFilter(new CellRangeAddress(6, rowIdx - 1, 0, 18));
             }
 
             try (FileOutputStream fos = new FileOutputStream(file)) {
@@ -792,22 +839,33 @@ public class ExcelExporter {
     }
 
     /**
-     * Exporta la relación de comisiones quincenal individual para un vendedor siguiendo la plantilla oficial.
+     * Exporta la relación de comisiones quincenal individual para un vendedor
+     * siguiendo la plantilla oficial.
      */
     public File exportRelacionComisiones(List<ComisionRow> listado, String relacionNum,
-                                          java.time.LocalDate fechaRelacion, String coVen,
-                                          String nombreVendedor, File fileDestino) throws IOException {
+            java.time.LocalDate fechaRelacion, String coVen,
+            String nombreVendedor, File fileDestino) throws IOException {
 
-        File file = fileDestino != null ? fileDestino : new File(System.getProperty("user.dir"), "COMISIONES_" + coVen + ".xlsx");
+        File file = fileDestino != null ? fileDestino
+                : new File(System.getProperty("user.dir"), "COMISIONES_" + coVen + ".xlsx");
 
         SXSSFWorkbook wb = new SXSSFWorkbook(100);
         wb.setCompressTempFiles(true);
         try {
-            Font fontBold = wb.createFont(); fontBold.setFontName("Calibri"); fontBold.setFontHeightInPoints((short) 11); fontBold.setBold(true);
-            Font fontTitle = wb.createFont(); fontTitle.setFontName("Calibri"); fontTitle.setFontHeightInPoints((short) 14); fontTitle.setBold(true);
-            Font fontRegular = wb.createFont(); fontRegular.setFontName("Calibri"); fontRegular.setFontHeightInPoints((short) 10);
+            Font fontBold = wb.createFont();
+            fontBold.setFontName("Calibri");
+            fontBold.setFontHeightInPoints((short) 11);
+            fontBold.setBold(true);
+            Font fontTitle = wb.createFont();
+            fontTitle.setFontName("Calibri");
+            fontTitle.setFontHeightInPoints((short) 14);
+            fontTitle.setBold(true);
+            Font fontRegular = wb.createFont();
+            fontRegular.setFontName("Calibri");
+            fontRegular.setFontHeightInPoints((short) 10);
 
-            CellStyle titleStyle = wb.createCellStyle(); titleStyle.setFont(fontTitle);
+            CellStyle titleStyle = wb.createCellStyle();
+            titleStyle.setFont(fontTitle);
 
             CellStyle headerStyle = wb.createCellStyle();
             headerStyle.setFont(fontBold);
@@ -818,19 +876,27 @@ public class ExcelExporter {
             headerStyle.setBorderTop(BorderStyle.THIN);
             headerStyle.setBorderBottom(BorderStyle.THIN);
 
-            CellStyle textStyle = wb.createCellStyle(); textStyle.setFont(fontRegular);
-            CellStyle centerStyle = wb.createCellStyle(); centerStyle.setFont(fontRegular); centerStyle.setAlignment(HorizontalAlignment.CENTER);
+            CellStyle textStyle = wb.createCellStyle();
+            textStyle.setFont(fontRegular);
+            CellStyle centerStyle = wb.createCellStyle();
+            centerStyle.setFont(fontRegular);
+            centerStyle.setAlignment(HorizontalAlignment.CENTER);
 
-            CellStyle numberStyle = wb.createCellStyle(); numberStyle.setFont(fontRegular);
+            CellStyle numberStyle = wb.createCellStyle();
+            numberStyle.setFont(fontRegular);
             DataFormat df = wb.createDataFormat();
             numberStyle.setDataFormat(df.getFormat("#,##0.00"));
 
-            CellStyle pctStyle = wb.createCellStyle(); pctStyle.setFont(fontRegular);
-            pctStyle.setDataFormat(df.getFormat("0.00")); pctStyle.setAlignment(HorizontalAlignment.RIGHT);
+            CellStyle pctStyle = wb.createCellStyle();
+            pctStyle.setFont(fontRegular);
+            pctStyle.setDataFormat(df.getFormat("0.00"));
+            pctStyle.setAlignment(HorizontalAlignment.RIGHT);
 
-            CellStyle boldNumStyle = wb.createCellStyle(); boldNumStyle.setFont(fontBold);
+            CellStyle boldNumStyle = wb.createCellStyle();
+            boldNumStyle.setFont(fontBold);
             boldNumStyle.setDataFormat(df.getFormat("#,##0.00"));
-            boldNumStyle.setBorderTop(BorderStyle.DOUBLE); boldNumStyle.setBorderBottom(BorderStyle.DOUBLE);
+            boldNumStyle.setBorderTop(BorderStyle.DOUBLE);
+            boldNumStyle.setBorderBottom(BorderStyle.DOUBLE);
 
             writeComisionesSheet(wb, "Hoja1", listado, relacionNum, fechaRelacion, coVen, nombreVendedor,
                     titleStyle, headerStyle, textStyle, centerStyle, numberStyle, pctStyle, boldNumStyle);
@@ -848,21 +914,32 @@ public class ExcelExporter {
     /**
      * Exporta un archivo ÚNICO maestro de comisiones que contiene:
      * - Hoja 1: "GENERAL" (Todos los vendedores consolidados en un solo listado)
-     * - Hojas adicionales: Una pestaña por cada vendedor dentro del mismo archivo Excel.
+     * - Hojas adicionales: Una pestaña por cada vendedor dentro del mismo archivo
+     * Excel.
      */
     public File exportRelacionComisionesMaestro(List<ComisionRow> listadoCompleto, String relacionNum,
-                                                java.time.LocalDate fechaRelacion, File fileDestino) throws IOException {
+            java.time.LocalDate fechaRelacion, File fileDestino) throws IOException {
 
-        File file = fileDestino != null ? fileDestino : new File(System.getProperty("user.dir"), "RELACION_DE_COMISIONES_GENERAL.xlsx");
+        File file = fileDestino != null ? fileDestino
+                : new File(System.getProperty("user.dir"), "RELACION_DE_COMISIONES_GENERAL.xlsx");
 
         SXSSFWorkbook wb = new SXSSFWorkbook(100);
         wb.setCompressTempFiles(true);
         try {
-            Font fontBold = wb.createFont(); fontBold.setFontName("Calibri"); fontBold.setFontHeightInPoints((short) 11); fontBold.setBold(true);
-            Font fontTitle = wb.createFont(); fontTitle.setFontName("Calibri"); fontTitle.setFontHeightInPoints((short) 14); fontTitle.setBold(true);
-            Font fontRegular = wb.createFont(); fontRegular.setFontName("Calibri"); fontRegular.setFontHeightInPoints((short) 10);
+            Font fontBold = wb.createFont();
+            fontBold.setFontName("Calibri");
+            fontBold.setFontHeightInPoints((short) 11);
+            fontBold.setBold(true);
+            Font fontTitle = wb.createFont();
+            fontTitle.setFontName("Calibri");
+            fontTitle.setFontHeightInPoints((short) 14);
+            fontTitle.setBold(true);
+            Font fontRegular = wb.createFont();
+            fontRegular.setFontName("Calibri");
+            fontRegular.setFontHeightInPoints((short) 10);
 
-            CellStyle titleStyle = wb.createCellStyle(); titleStyle.setFont(fontTitle);
+            CellStyle titleStyle = wb.createCellStyle();
+            titleStyle.setFont(fontTitle);
 
             CellStyle headerStyle = wb.createCellStyle();
             headerStyle.setFont(fontBold);
@@ -873,19 +950,27 @@ public class ExcelExporter {
             headerStyle.setBorderTop(BorderStyle.THIN);
             headerStyle.setBorderBottom(BorderStyle.THIN);
 
-            CellStyle textStyle = wb.createCellStyle(); textStyle.setFont(fontRegular);
-            CellStyle centerStyle = wb.createCellStyle(); centerStyle.setFont(fontRegular); centerStyle.setAlignment(HorizontalAlignment.CENTER);
+            CellStyle textStyle = wb.createCellStyle();
+            textStyle.setFont(fontRegular);
+            CellStyle centerStyle = wb.createCellStyle();
+            centerStyle.setFont(fontRegular);
+            centerStyle.setAlignment(HorizontalAlignment.CENTER);
 
-            CellStyle numberStyle = wb.createCellStyle(); numberStyle.setFont(fontRegular);
+            CellStyle numberStyle = wb.createCellStyle();
+            numberStyle.setFont(fontRegular);
             DataFormat df = wb.createDataFormat();
             numberStyle.setDataFormat(df.getFormat("#,##0.00"));
 
-            CellStyle pctStyle = wb.createCellStyle(); pctStyle.setFont(fontRegular);
-            pctStyle.setDataFormat(df.getFormat("0.00")); pctStyle.setAlignment(HorizontalAlignment.RIGHT);
+            CellStyle pctStyle = wb.createCellStyle();
+            pctStyle.setFont(fontRegular);
+            pctStyle.setDataFormat(df.getFormat("0.00"));
+            pctStyle.setAlignment(HorizontalAlignment.RIGHT);
 
-            CellStyle boldNumStyle = wb.createCellStyle(); boldNumStyle.setFont(fontBold);
+            CellStyle boldNumStyle = wb.createCellStyle();
+            boldNumStyle.setFont(fontBold);
             boldNumStyle.setDataFormat(df.getFormat("#,##0.00"));
-            boldNumStyle.setBorderTop(BorderStyle.DOUBLE); boldNumStyle.setBorderBottom(BorderStyle.DOUBLE);
+            boldNumStyle.setBorderTop(BorderStyle.DOUBLE);
+            boldNumStyle.setBorderBottom(BorderStyle.DOUBLE);
 
             // 1. Hoja "GENERAL" (Consolidado)
             writeComisionesSheet(wb, "GENERAL", listadoCompleto, relacionNum, fechaRelacion, "GENERAL", "GENERAL",
@@ -894,7 +979,9 @@ public class ExcelExporter {
             // 2. Pestañas individuales por vendedor en el mismo libro
             java.util.Map<String, List<ComisionRow>> mapByVen = new java.util.LinkedHashMap<>();
             for (ComisionRow r : listadoCompleto) {
-                String cv = r.getCodigoVendedor() != null && !r.getCodigoVendedor().isBlank() ? r.getCodigoVendedor().trim() : "VARIOS";
+                String cv = r.getCodigoVendedor() != null && !r.getCodigoVendedor().isBlank()
+                        ? r.getCodigoVendedor().trim()
+                        : "VARIOS";
                 mapByVen.computeIfAbsent(cv, k -> new ArrayList<>()).add(r);
             }
 
@@ -918,11 +1005,11 @@ public class ExcelExporter {
     }
 
     private void writeComisionesSheet(Workbook wb, String sheetName, List<ComisionRow> listado,
-                                       String relacionNum, java.time.LocalDate fechaRelacion,
-                                       String coVen, String nombreVendedor,
-                                       CellStyle titleStyle, CellStyle headerStyle, CellStyle textStyle,
-                                       CellStyle centerStyle, CellStyle numberStyle, CellStyle pctStyle,
-                                       CellStyle boldNumStyle) {
+            String relacionNum, java.time.LocalDate fechaRelacion,
+            String coVen, String nombreVendedor,
+            CellStyle titleStyle, CellStyle headerStyle, CellStyle textStyle,
+            CellStyle centerStyle, CellStyle numberStyle, CellStyle pctStyle,
+            CellStyle boldNumStyle) {
 
         Sheet sheet = wb.createSheet(sheetName);
 
@@ -1003,22 +1090,52 @@ public class ExcelExporter {
             Row row = sheet.createRow(rowIndex++);
             row.setHeightInPoints(18);
 
-            Cell cell0 = row.createCell(0); cell0.setCellValue(sec++); cell0.setCellStyle(centerStyle);
-            Cell cell1 = row.createCell(1); cell1.setCellValue(safeStr(r.getTipoDoc())); cell1.setCellStyle(centerStyle);
-            Cell cell2 = row.createCell(2); cell2.setCellValue(safeStr(r.getNumeroDocumento())); cell2.setCellStyle(centerStyle);
-            Cell cell3 = row.createCell(3); cell3.setCellValue(safeStr(r.getClase())); cell3.setCellStyle(centerStyle);
-            Cell cell4 = row.createCell(4); cell4.setCellValue(r.getFechaEmision() != null ? r.getFechaEmision().format(dateFmt) : ""); cell4.setCellStyle(centerStyle);
-            Cell cell5 = row.createCell(5); cell5.setCellValue(r.getFechaVencimiento() != null ? r.getFechaVencimiento().format(dateFmt) : ""); cell5.setCellStyle(centerStyle);
-            Cell cell6 = row.createCell(6); cell6.setCellValue(r.getFechaCobro() != null ? r.getFechaCobro().format(dateFmt) : ""); cell6.setCellStyle(centerStyle);
-            Cell cell7 = row.createCell(7); cell7.setCellValue(safeStr(r.getNumeroCobro())); cell7.setCellStyle(centerStyle);
-            Cell cell8 = row.createCell(8); cell8.setCellValue(r.getDiasCalle()); cell8.setCellStyle(centerStyle);
-            Cell cell9 = row.createCell(9); cell9.setCellValue(safeStr(r.getCodigoCliente())); cell9.setCellStyle(centerStyle);
-            Cell cell10 = row.createCell(10); cell10.setCellValue(safeStr(r.getNombreCliente())); cell10.setCellStyle(textStyle);
+            Cell cell0 = row.createCell(0);
+            cell0.setCellValue(sec++);
+            cell0.setCellStyle(centerStyle);
+            Cell cell1 = row.createCell(1);
+            cell1.setCellValue(safeStr(r.getTipoDoc()));
+            cell1.setCellStyle(centerStyle);
+            Cell cell2 = row.createCell(2);
+            cell2.setCellValue(safeStr(r.getNumeroDocumento()));
+            cell2.setCellStyle(centerStyle);
+            Cell cell3 = row.createCell(3);
+            cell3.setCellValue(safeStr(r.getClase()));
+            cell3.setCellStyle(centerStyle);
+            Cell cell4 = row.createCell(4);
+            cell4.setCellValue(r.getFechaEmision() != null ? r.getFechaEmision().format(dateFmt) : "");
+            cell4.setCellStyle(centerStyle);
+            Cell cell5 = row.createCell(5);
+            cell5.setCellValue(r.getFechaVencimiento() != null ? r.getFechaVencimiento().format(dateFmt) : "");
+            cell5.setCellStyle(centerStyle);
+            Cell cell6 = row.createCell(6);
+            cell6.setCellValue(r.getFechaCobro() != null ? r.getFechaCobro().format(dateFmt) : "");
+            cell6.setCellStyle(centerStyle);
+            Cell cell7 = row.createCell(7);
+            cell7.setCellValue(safeStr(r.getNumeroCobro()));
+            cell7.setCellStyle(centerStyle);
+            Cell cell8 = row.createCell(8);
+            cell8.setCellValue(r.getDiasCalle());
+            cell8.setCellStyle(centerStyle);
+            Cell cell9 = row.createCell(9);
+            cell9.setCellValue(safeStr(r.getCodigoCliente()));
+            cell9.setCellStyle(centerStyle);
+            Cell cell10 = row.createCell(10);
+            cell10.setCellValue(safeStr(r.getNombreCliente()));
+            cell10.setCellStyle(textStyle);
 
-            Cell cell11 = row.createCell(11); cell11.setCellValue(r.getMontoDocumento()); cell11.setCellStyle(numberStyle);
-            Cell cell12 = row.createCell(12); cell12.setCellValue(r.getPorcDesc()); cell12.setCellStyle(pctStyle);
-            Cell cell13 = row.createCell(13); cell13.setCellValue(r.getMontoCobrado()); cell13.setCellStyle(numberStyle);
-            Cell cell14 = row.createCell(14); cell14.setCellValue(r.getBaseComision()); cell14.setCellStyle(numberStyle);
+            Cell cell11 = row.createCell(11);
+            cell11.setCellValue(r.getMontoDocumento());
+            cell11.setCellStyle(numberStyle);
+            Cell cell12 = row.createCell(12);
+            cell12.setCellValue(r.getPorcDesc());
+            cell12.setCellStyle(pctStyle);
+            Cell cell13 = row.createCell(13);
+            cell13.setCellValue(r.getMontoCobrado());
+            cell13.setCellStyle(numberStyle);
+            Cell cell14 = row.createCell(14);
+            cell14.setCellValue(r.getBaseComision());
+            cell14.setCellStyle(numberStyle);
 
             Cell cell15 = row.createCell(15);
             if (r.getPorcComision() > 0) {
@@ -1029,9 +1146,15 @@ public class ExcelExporter {
                 cell15.setCellStyle(centerStyle);
             }
 
-            Cell cell16 = row.createCell(16); cell16.setCellValue(r.getMontoComision()); cell16.setCellStyle(numberStyle);
-            Cell cell17 = row.createCell(17); cell17.setCellValue(safeStr(r.getNombreVendedor() != null ? r.getNombreVendedor() : nombreVendedor)); cell17.setCellStyle(textStyle);
-            Cell cell18 = row.createCell(18); cell18.setCellValue(safeStr(r.getPsico())); cell18.setCellStyle(centerStyle);
+            Cell cell16 = row.createCell(16);
+            cell16.setCellValue(r.getMontoComision());
+            cell16.setCellStyle(numberStyle);
+            Cell cell17 = row.createCell(17);
+            cell17.setCellValue(safeStr(r.getNombreVendedor() != null ? r.getNombreVendedor() : nombreVendedor));
+            cell17.setCellStyle(textStyle);
+            Cell cell18 = row.createCell(18);
+            cell18.setCellValue(safeStr(r.getPsico()));
+            cell18.setCellStyle(centerStyle);
 
             sumDoc += r.getMontoDocumento();
             sumCob += r.getMontoCobrado();
@@ -1046,10 +1169,18 @@ public class ExcelExporter {
         totLbl.setCellValue("TOTALES:");
         totLbl.setCellStyle(headerStyle);
 
-        Cell cTotDoc = totRow.createCell(11); cTotDoc.setCellValue(sumDoc); cTotDoc.setCellStyle(boldNumStyle);
-        Cell cTotCob = totRow.createCell(13); cTotCob.setCellValue(sumCob); cTotCob.setCellStyle(boldNumStyle);
-        Cell cTotBase = totRow.createCell(14); cTotBase.setCellValue(sumBase); cTotBase.setCellStyle(boldNumStyle);
-        Cell cTotCom = totRow.createCell(16); cTotCom.setCellValue(sumCom); cTotCom.setCellStyle(boldNumStyle);
+        Cell cTotDoc = totRow.createCell(11);
+        cTotDoc.setCellValue(sumDoc);
+        cTotDoc.setCellStyle(boldNumStyle);
+        Cell cTotCob = totRow.createCell(13);
+        cTotCob.setCellValue(sumCob);
+        cTotCob.setCellStyle(boldNumStyle);
+        Cell cTotBase = totRow.createCell(14);
+        cTotBase.setCellValue(sumBase);
+        cTotBase.setCellStyle(boldNumStyle);
+        Cell cTotCom = totRow.createCell(16);
+        cTotCom.setCellValue(sumCom);
+        cTotCom.setCellStyle(boldNumStyle);
 
         // Anchos predefinidos por columna (compatible con SXSSFWorkbook streaming)
         int[] comisionWidths = {
@@ -1064,7 +1195,8 @@ public class ExcelExporter {
     }
 
     /**
-     * Exporta el Maestro General de Clientes con todos sus campos comerciales, fiscales y logísticos.
+     * Exporta el Maestro General de Clientes con todos sus campos comerciales,
+     * fiscales y logísticos.
      */
     public File exportMaestroClientes(List<ClienteMaestroRow> listado) throws IOException {
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
@@ -1081,20 +1213,20 @@ public class ExcelExporter {
 
             Sheet sheet = wb.createSheet("Maestro Clientes");
             String[] headers = {
-                "Código", "R.I.F", "Nombres / Razón Social", "NIT", "Fecha Registro",
-                "Contribuyente", "Tipo", "País", "Zona", "Ciudad",
-                "Segmento", "Inactivo", "Vendedor", "Cod. Postal", "Cond. de Pago",
-                "Email", "Crédito", "Desc. Comercial (%)", "Teléfono", "Límite Crédito ($)", "Ruta",
-                "Tipo de Persona", "Contacto", "Dirección"
+                    "Código", "R.I.F", "Nombres / Razón Social", "NIT", "Fecha Registro",
+                    "Contribuyente", "Tipo", "País", "Zona", "Ciudad",
+                    "Segmento", "Inactivo", "Vendedor", "Cod. Postal", "Cond. de Pago",
+                    "Email", "Crédito", "Desc. Comercial (%)", "Teléfono", "Límite Crédito ($)", "Ruta",
+                    "Tipo de Persona", "Contacto", "Dirección"
             };
 
             // Anchos predefinidos por columna (compatible con streaming)
             int[] clienteWidths = {
-                3200, 4200, 9000, 3200, 3800,
-                4000, 3000, 3000, 3500, 4000,
-                3500, 3000, 4000, 3500, 4500,
-                7000, 3000, 3500, 4000, 5500, 3000,
-                4500, 5000, 10000
+                    3200, 4200, 9000, 3200, 3800,
+                    4000, 3000, 3000, 3500, 4000,
+                    3500, 3000, 4000, 3500, 4500,
+                    7000, 3000, 3500, 4000, 5500, 3000,
+                    4500, 5000, 10000
             };
             for (int i = 0; i < clienteWidths.length; i++) {
                 sheet.setColumnWidth(i, clienteWidths[i]);
@@ -1160,7 +1292,8 @@ public class ExcelExporter {
     }
 
     /**
-     * Exporta el reporte de Estado de Cuentas por Cobrar (CxC) con pestaña de detalle y resúmenes.
+     * Exporta el reporte de Estado de Cuentas por Cobrar (CxC) con pestaña de
+     * detalle y resúmenes.
      */
     public File exportCxCDocumentos(List<CxCDocumentoRow> listado, File fileToSave) throws IOException {
         return exportCxCDocumentos(listado, fileToSave, false);
@@ -1170,9 +1303,11 @@ public class ExcelExporter {
         return exportCxCDocumentos(listado, fileToSave, isBs, false);
     }
 
-    public File exportCxCDocumentos(List<CxCDocumentoRow> listado, File fileToSave, boolean isBs, boolean preserveOrder) throws IOException {
+    public File exportCxCDocumentos(List<CxCDocumentoRow> listado, File fileToSave, boolean isBs, boolean preserveOrder)
+            throws IOException {
         File file = (fileToSave != null) ? fileToSave
-                : new File(System.getProperty("user.dir"), "EDC_Maestro_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".xlsx");
+                : new File(System.getProperty("user.dir"), "EDC_Maestro_"
+                        + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".xlsx");
 
         SXSSFWorkbook wb = new SXSSFWorkbook(100);
         wb.setCompressTempFiles(true);
@@ -1206,7 +1341,8 @@ public class ExcelExporter {
             // ── HOJA 1: Detalle de Facturas ──
             Sheet sheet = wb.createSheet("Detalle Facturas");
             String[] headers = {
-                    "CODIGO CLIENTE", "RIF", "GRUPO CLIENTE", "CLIENTE", "FACT", "TIPO", "F-I", "EMISIÓN", "VENCIM", "DIAS DE VENC",
+                    "CODIGO CLIENTE", "RIF", "GRUPO CLIENTE", "CLIENTE", "FACT", "TIPO", "F-I", "EMISIÓN", "VENCIM",
+                    "DIAS DE VENC",
                     isBs ? "NETO (Bs)" : "NETO ($)",
                     isBs ? "IVA (Bs)" : "IVA ($)",
                     isBs ? "SALDO (Bs)" : "SALDO ($)",
@@ -1243,9 +1379,10 @@ public class ExcelExporter {
             int rowIdx = 1;
             if (listado != null && !preserveOrder) {
                 listado.sort(java.util.Comparator
-                        .comparing(CxCDocumentoRow::getFechaVencimiento, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))
-                        .thenComparing(r -> r.getFactura() != null ? r.getFactura() : "", String.CASE_INSENSITIVE_ORDER)
-                );
+                        .comparing(CxCDocumentoRow::getFechaVencimiento,
+                                java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))
+                        .thenComparing(r -> r.getFactura() != null ? r.getFactura() : "",
+                                String.CASE_INSENSITIVE_ORDER));
             }
             for (CxCDocumentoRow r : listado) {
                 Row row = sheet.createRow(rowIdx++);
@@ -1258,7 +1395,7 @@ public class ExcelExporter {
                 row.createCell(2).setCellValue(safeStr(r.getGrupoCliente()));
                 row.createCell(3).setCellValue(safeStr(r.getCliente()));
                 row.createCell(4).setCellValue(safeStr(r.getFactura()));
-                
+
                 Cell cTipo = row.createCell(5);
                 cTipo.setCellValue(safeStr(r.getTipoDoc()));
                 cTipo.setCellStyle(centerStyle);
@@ -1324,7 +1461,7 @@ public class ExcelExporter {
                 cCodV.setCellStyle(centerStyle);
 
                 row.createCell(21).setCellValue(safeStr(r.getNombreVendedor()));
-                
+
                 Cell cAna = row.createCell(22);
                 cAna.setCellValue(safeStr(r.getAnalista()));
                 cAna.setCellStyle(centerStyle);
@@ -1344,4 +1481,3 @@ public class ExcelExporter {
         return file;
     }
 }
-

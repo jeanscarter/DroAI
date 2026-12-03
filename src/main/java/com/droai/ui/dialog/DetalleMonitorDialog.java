@@ -359,27 +359,27 @@ public class DetalleMonitorDialog extends JDialog {
 
         panel.add(filterPanel, "growx");
 
-        // Columnas de la tabla de Unidades/Valores (18 columnas)
+        // Columnas de la tabla de Unidades/Valores (19 columnas)
         String[] cols = {
                 "Numero", "Mes", "Fecha", "Proveedor", "Cod Cliente", "Rif", "Razon Social",
-                "Grupo", "Condicion de Pago", "Origen", "Nombre Vendedor", "Zona", "Ciudad", "Cod Prov", "Cod Art",
+                "Grupo", "Condicion de Pago", "Origen", "Nombre Vendedor", "Usuario Web", "Zona", "Ciudad", "Cod Prov", "Cod Art",
                 "Descripcion Art", "Cantidad", "Total Renglon"
         };
 
-        DefaultTableModel model = new DefaultTableModel(new Object[0][18], cols) {
+        DefaultTableModel model = new DefaultTableModel(new Object[0][19], cols) {
             @Override
             public boolean isCellEditable(int row, int column) { return false; }
             @Override
             public Class<?> getColumnClass(int col) {
                 return switch (col) {
-                    case 16, 17 -> Double.class;
+                    case 17, 18 -> Double.class;
                     default -> String.class;
                 };
             }
         };
 
         JTable table = createStyledTable(model);
-        int[] widths = {85, 95, 80, 160, 85, 95, 180, 120, 130, 110, 140, 90, 90, 85, 75, 220, 65, 95};
+        int[] widths = {85, 95, 80, 160, 85, 95, 180, 120, 130, 110, 140, 180, 90, 90, 85, 75, 220, 65, 95};
         for (int c = 0; c < widths.length && c < table.getColumnCount(); c++) {
             table.getColumnModel().getColumn(c).setPreferredWidth(widths[c]);
         }
@@ -423,10 +423,12 @@ public class DetalleMonitorDialog extends JDialog {
                     String client = r.getNombreRazonSocial() != null ? r.getNombreRazonSocial().toLowerCase() : "";
                     String grupo = r.getGrupoCliente() != null ? r.getGrupoCliente().toLowerCase() : "";
                     String origen = r.getOrigen() != null ? r.getOrigen().toLowerCase() : "";
+                    String usuarioWeb = r.getUsuarioWeb() != null ? r.getUsuarioWeb().toLowerCase() : "";
                     if (!num.contains(query) && !art.contains(query) && !desc.contains(query)
                             && !prov.contains(query) && !client.contains(query)
                             && !codCli.contains(query) && !condPago.contains(query)
-                            && !grupo.contains(query) && !origen.contains(query)) {
+                            && !grupo.contains(query) && !origen.contains(query)
+                            && !usuarioWeb.contains(query)) {
                         continue;
                     }
                 }
@@ -460,6 +462,7 @@ public class DetalleMonitorDialog extends JDialog {
                         r.getCondicionPago() != null ? r.getCondicionPago().trim() : "",
                         r.getOrigen() != null ? r.getOrigen().trim() : "",
                         r.getNombreVendedor() != null ? r.getNombreVendedor().trim() : "",
+                        r.getUsuarioWeb() != null ? r.getUsuarioWeb().trim() : "",
                         r.getZona() != null ? r.getZona().trim() : "",
                         r.getCiudad() != null ? r.getCiudad().trim() : "",
                         r.getCodProv() != null ? r.getCodProv().trim() : "",

@@ -69,3 +69,4 @@ scripts/
 *.sqlite
 *.sqlite3
 *.db
+.agents/skills/analisis-historial-producto/SKILL.md

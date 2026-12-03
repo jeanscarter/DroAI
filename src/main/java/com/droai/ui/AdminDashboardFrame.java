@@ -306,6 +306,14 @@ public class AdminDashboardFrame extends JFrame {
                 this::abrirMonitorPedidosSiad,
                 lblBadgeMonitorSiad), "grow");
 
+        // ── Tarjeta 13: Notas de Entrega por Rutas y Zonas ──
+        content.add(createModuleCard(
+                "🗺️",
+                "Notas de Entrega por Rutas",
+                "Reporte de notas de entrega por cliente agrupadas\npor rutas combinadas (Plaza, Costa Oriental, Mara/Moján, Falcón).",
+                tm.tealAccent(),
+                this::abrirNotasEntregaPorRutas), "grow");
+
         JScrollPane scrollPane = new JScrollPane(content);
         scrollPane.setBorder(null);
         scrollPane.setOpaque(false);
@@ -624,6 +632,16 @@ public class AdminDashboardFrame extends JFrame {
     private void abrirMonitorPedidosSiad() {
         SwingUtilities.invokeLater(() -> {
             MonitorPedidosSiadFrame frame = new MonitorPedidosSiadFrame();
+            frame.setVisible(true);
+        });
+    }
+
+    /**
+     * Abre el módulo de Notas de Entrega por Cliente agrupadas por Rutas y Múltiples Zonas.
+     */
+    private void abrirNotasEntregaPorRutas() {
+        SwingUtilities.invokeLater(() -> {
+            NotaEntregaRutaFrame frame = new NotaEntregaRutaFrame();
             frame.setVisible(true);
         });
     }

@@ -1,5 +1,6 @@
 package com.droai.ui;
 
+import com.droai.dao.MatrizVentasDAO;
 import com.droai.service.MonitorService;
 import com.droai.service.MonitorService.MonitorResult;
 import com.droai.ui.components.RoundedPanel;
@@ -430,8 +431,9 @@ public class MonitorSituacionalFrame extends JFrame {
                     lastResult = get();
                     actualizarKpis();
                     tableModel.setData(lastResult.agrupaciones());
+                    String dbs = MatrizVentasDAO.describeDatabasesForRange(desde, hasta);
                     Toast.show("Datos actualizados correctamente — "
-                            + lastResult.totalDocumentos() + " documentos procesados", Toast.Type.SUCCESS);
+                            + lastResult.totalDocumentos() + " documentos procesados [" + dbs + "]", Toast.Type.SUCCESS);
                 } catch (Exception ex) {
                     Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
                     Toast.show("Error al procesar: " + cause.getMessage(), Toast.Type.ERROR);

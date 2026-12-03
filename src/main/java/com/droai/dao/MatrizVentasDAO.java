@@ -87,35 +87,160 @@ public class MatrizVentasDAO {
             ORDER BY f.fec_emis DESC, f.doc_num DESC
             """;
 
-    private static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(MatrizVentasDAO.class);
-    private static final LocalDate CUTOFF_DATE = LocalDate.of(2026, 7, 27);
-    private static final String HISTORICAL_DB = "DROA2_A";
+    /**
+     * Consulta equivalente para Profit Plus 2K8 (BD histórica DACTIVA: 16/08/2024 – 03/10/2025).
+     * Devuelve exactamente las mismas columnas que {@link #SQL_MATRIZ_VENTAS} (2K12) para que
+     * Reporte de Ventas, Unidades y Valores y Productos Facturados funcionen en el mismo formato.
+     * Incluye corrección de tasa del 12/03/2025 (65.629939) para la única factura registrada en BS con tasa=1.
+     */
+    private static final String SQL_MATRIZ_VENTAS_2K8 = """
+            SELECT
+                CAST(f.fact_num AS VARCHAR(20)) AS numero,
+                CONVERT(varchar, f.fec_emis, 23) AS fecha,
+                ISNULL(RTRIM(c.co_cli), ISNULL(RTRIM(f.co_cli), '')) AS codCliente,
+                ISNULL(RTRIM(c.rif), ISNULL(RTRIM(f.rif), '')) AS ciRif,
+                ISNULL(RTRIM(c.cli_des), ISNULL(RTRIM(f.nombre), '')) AS nombreRazonSocial,
+                ISNULL(RTRIM(sg.seg_des), ISNULL(RTRIM(c.co_seg), '')) AS grupoCliente,
+                ISNULL(RTRIM(cp.cond_des), ISNULL(RTRIM(f.forma_pag), '')) AS condicionPago,
+                ISNULL(RTRIM(v.co_ven), ISNULL(RTRIM(f.co_ven), '')) AS coVen,
+                ISNULL(RTRIM(v.ven_des), ISNULL(RTRIM(f.co_ven), '')) AS nombreVendedor,
+                CASE WHEN ISNULL(f.tasa, 0) > 5 THEN f.tasa ELSE 65.629939 END AS tasa,
+                ISNULL(RTRIM(r.co_art), '') AS codigoArt,
+                ISNULL(RTRIM(a.art_des), '') AS descripcion,
+                ISNULL(r.total_art, 0) AS cantidad,
+                ISNULL(r.prec_vta, 0) AS precio,
+                ISNULL(r.porc_desc, '') AS rawDiscounts,
+                (ISNULL(r.prec_vta, 0) * ISNULL(r.total_art, 0)) AS totalRenglon,
+                CASE WHEN ISNUMERIC(LTRIM(RTRIM(ISNULL(f.porc_gdesc, '0')))) = 1
+                     THEN CAST(LTRIM(RTRIM(f.porc_gdesc)) AS FLOAT) ELSE 0 END AS descPctGlobal,
+                ISNULL(r.reng_neto, 0) AS renglonDg,
+                CASE r.tipo_imp
+                     WHEN '1' THEN ROUND(ISNULL(r.reng_neto, 0) * ISNULL(f.tasag, 16.0) / 100.0, 2)
+                     WHEN '2' THEN ROUND(ISNULL(r.reng_neto, 0) * ISNULL(f.tasag10, 8.0) / 100.0, 2)
+                     WHEN '3' THEN ROUND(ISNULL(r.reng_neto, 0) * ISNULL(f.tasag20, 31.0) / 100.0, 2)
+                     ELSE 0
+                END AS montoIva,
+                CASE r.tipo_imp
+                     WHEN '1' THEN ISNULL(f.tasag, 16.0)
+                     WHEN '2' THEN ISNULL(f.tasag10, 8.0)
+                     WHEN '3' THEN ISNULL(f.tasag20, 31.0)
+                     ELSE 0
+                END AS ivaPct,
+                ISNULL(r.reng_neto, 0) + CASE r.tipo_imp
+                     WHEN '1' THEN ROUND(ISNULL(r.reng_neto, 0) * ISNULL(f.tasag, 16.0) / 100.0, 2)
+                     WHEN '2' THEN ROUND(ISNULL(r.reng_neto, 0) * ISNULL(f.tasag10, 8.0) / 100.0, 2)
+                     WHEN '3' THEN ROUND(ISNULL(r.reng_neto, 0) * ISNULL(f.tasag20, 31.0) / 100.0, 2)
+                     ELSE 0
+                END AS totRenglonIva,
+                COALESCE(NULLIF(r.ult_cos_un, 0), NULLIF(r.cos_pro_un, 0), NULLIF(a.ult_cos_un, 0), ISNULL(a.cos_pro_un, 0)) AS costoVenta,
+                (COALESCE(NULLIF(r.ult_cos_un, 0), NULLIF(r.cos_pro_un, 0), NULLIF(a.ult_cos_un, 0), ISNULL(a.cos_pro_un, 0)) * ISNULL(r.total_art, 0)) AS totalCostoVenta,
+                0 AS totCvDp,
+                (ISNULL(r.reng_neto, 0) - (COALESCE(NULLIF(r.ult_cos_un, 0), NULLIF(r.cos_pro_un, 0), NULLIF(a.ult_cos_un, 0), ISNULL(a.cos_pro_un, 0)) * ISNULL(r.total_art, 0))) AS montoUtilidad,
+                0 AS utilPct,
+                COALESCE(NULLIF(a.ult_cos_un, 0), ISNULL(a.cos_pro_un, 0)) AS costoActual,
+                ISNULL(sa.stock, ISNULL(a.stock_act, 0)) AS stockActual,
+                ISNULL(RTRIM(a.co_lin), '') AS codLinea,
+                ISNULL(RTRIM(l.lin_des), '') AS linea,
+                ISNULL(RTRIM(a.co_subl), '') AS codSub,
+                ISNULL(RTRIM(sl.subl_des), '') AS subLinea,
+                ISNULL(RTRIM(p.co_prov), '') AS codProveedor,
+                ISNULL(RTRIM(p.prov_des), '') AS nombreProveedor,
+                ISNULL(RTRIM(z.zon_des), ISNULL(RTRIM(c.co_zon), '')) AS zona,
+                ISNULL(RTRIM(c.ciudad), '') AS ciudad,
+                ISNULL(RTRIM(a.campo1), '') AS codProv,
+                ISNULL(RTRIM(r.co_alma), '') AS almacen,
+                ISNULL(RTRIM(f.campo1), '') AS pedidoWeb,
+                ISNULL(RTRIM(f.campo2), '') AS origen,
+                ISNULL(RTRIM(f.campo3), '') AS usuarioWeb
+            FROM factura f
+            JOIN reng_fac r ON f.fact_num = r.fact_num
+            LEFT JOIN clientes c ON f.co_cli = c.co_cli
+            LEFT JOIN segmento sg ON c.co_seg = sg.co_seg
+            LEFT JOIN condicio cp ON f.forma_pag = cp.co_cond
+            LEFT JOIN zona z ON c.co_zon = z.co_zon
+            LEFT JOIN vendedor v ON f.co_ven = v.co_ven
+            LEFT JOIN art a ON r.co_art = a.co_art
+            LEFT JOIN prov p ON a.co_prov = p.co_prov
+            LEFT JOIN lin_art l ON a.co_lin = l.co_lin
+            LEFT JOIN sub_lin sl ON a.co_lin = sl.co_lin AND a.co_subl = sl.co_subl
+            LEFT JOIN (
+                SELECT co_art, co_alma, SUM(stock_act) AS stock
+                FROM st_almac
+                GROUP BY co_art, co_alma
+            ) sa ON a.co_art = sa.co_art AND r.co_alma = sa.co_alma
+            WHERE CONVERT(date, f.fec_emis) BETWEEN ? AND ? AND ISNULL(f.anulada, 0) = 0
+            ORDER BY f.fec_emis DESC, f.fact_num DESC
+            """;
 
-    public List<MatrizVentasRow> fetchMatrizVentas(LocalDate from, LocalDate to) throws SQLException {
-        if (to.isBefore(CUTOFF_DATE)) {
-            // Rango completamente previo al 27/07/2026 -> DROA2_A
-            return fetchMatrizVentasForDb(from, to, HISTORICAL_DB);
-        } else if (!from.isBefore(CUTOFF_DATE)) {
-            // Rango a partir del 27/07/2026 -> BD actual por defecto
-            return fetchMatrizVentasForDb(from, to, null);
-        } else {
-            // Rango que abarca antes y después del 27/07/2026 -> Combinar consultas
-            List<MatrizVentasRow> combined = new ArrayList<>();
-            LocalDate endHistorical = CUTOFF_DATE.minusDays(1);
-            combined.addAll(fetchMatrizVentasForDb(from, endHistorical, HISTORICAL_DB));
-            combined.addAll(fetchMatrizVentasForDb(CUTOFF_DATE, to, null));
-            return combined;
+    private static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(MatrizVentasDAO.class);
+
+    /** Corte Profit 2K8 (DACTIVA: 16/08/2024 – 03/10/2025) → Profit 2K12 (DROA2_A: desde 06/10/2025) */
+    public static final LocalDate CUTOFF_2K8_TO_2K12 = LocalDate.of(2025, 10, 6);
+    public static final String LEGACY_2K8_DB = "DACTIVA";
+
+    /** Corte Profit 2K12 Histórico (DROA2_A: hasta 24/07/2026) → Producción Actual (DROA_A: desde 27/07/2026) */
+    public static final LocalDate CUTOFF_DATE = LocalDate.of(2026, 7, 27);
+    public static final String HISTORICAL_DB = "DROA2_A";
+
+    /**
+     * Describe de forma legible qué bases de datos se consultan para el rango dado.
+     */
+    public static String describeDatabasesForRange(LocalDate from, LocalDate to) {
+        if (from == null || to == null) return "DROA_A";
+        List<String> dbs = new ArrayList<>();
+        if (from.isBefore(CUTOFF_2K8_TO_2K12)) {
+            dbs.add("DACTIVA (2K8)");
         }
+        if (!to.isBefore(CUTOFF_2K8_TO_2K12) && from.isBefore(CUTOFF_DATE)) {
+            dbs.add("DROA2_A");
+        }
+        if (!to.isBefore(CUTOFF_DATE)) {
+            String defDb = DatabaseConfig.getDefaultDatabase();
+            dbs.add(defDb != null && !defDb.isBlank() ? defDb : "DROA_A");
+        }
+        return String.join(" + ", dbs);
+    }
+
+    /**
+     * Consulta la matriz de ventas enrutando automáticamente a las bases de datos necesarias
+     * según el rango de fechas:
+     * <ul>
+     *   <li>{@code < 06/10/2025} → {@code DACTIVA} (Profit 2K8: Ago 2024 – Oct 3 2025)</li>
+     *   <li>{@code 06/10/2025 .. 26/07/2026} → {@code DROA2_A} (Profit 2K12 Histórico)</li>
+     *   <li>{@code >= 27/07/2026} → {@code DROA_A} (Producción Actual)</li>
+     * </ul>
+     * Si el rango cruza múltiples períodos, combina los resultados en orden cronológico descendente.
+     */
+    public List<MatrizVentasRow> fetchMatrizVentas(LocalDate from, LocalDate to) throws SQLException {
+        List<MatrizVentasRow> combined = new ArrayList<>();
+
+        // Consultar de más reciente a más antigua para preservar el orden DESC natural
+        if (!to.isBefore(CUTOFF_DATE)) {
+            LocalDate subFrom = from.isBefore(CUTOFF_DATE) ? CUTOFF_DATE : from;
+            combined.addAll(fetchMatrizVentasForDb(subFrom, to, null));
+        }
+        if (!to.isBefore(CUTOFF_2K8_TO_2K12) && from.isBefore(CUTOFF_DATE)) {
+            LocalDate subFrom = from.isBefore(CUTOFF_2K8_TO_2K12) ? CUTOFF_2K8_TO_2K12 : from;
+            LocalDate subTo = to.isBefore(CUTOFF_DATE) ? to : CUTOFF_DATE.minusDays(1);
+            combined.addAll(fetchMatrizVentasForDb(subFrom, subTo, HISTORICAL_DB));
+        }
+        if (from.isBefore(CUTOFF_2K8_TO_2K12)) {
+            LocalDate subTo = to.isBefore(CUTOFF_2K8_TO_2K12) ? to : CUTOFF_2K8_TO_2K12.minusDays(1);
+            combined.addAll(fetchMatrizVentasForDb(from, subTo, LEGACY_2K8_DB));
+        }
+
+        return combined;
     }
 
     public List<MatrizVentasRow> fetchMatrizVentasForDb(LocalDate from, LocalDate to, String targetDb) throws SQLException {
+        boolean isLegacy2k8 = LEGACY_2K8_DB.equalsIgnoreCase(targetDb);
+        String sql = isLegacy2k8 ? SQL_MATRIZ_VENTAS_2K8 : SQL_MATRIZ_VENTAS;
         List<MatrizVentasRow> rows = new ArrayList<>();
-        logger.info("Consultando Matriz de Ventas en BD [{}] del {} al {}",
-                targetDb != null ? targetDb : "DEFAULT", from, to);
+        logger.info("Consultando Matriz de Ventas en BD [{}] ({}) del {} al {}",
+                targetDb != null ? targetDb : "DEFAULT", isLegacy2k8 ? "2K8" : "2K12", from, to);
 
-        try (Connection conn = DatabaseConfig.getConnection(targetDb);
-                PreparedStatement ps = conn.prepareStatement(SQL_MATRIZ_VENTAS)) {
-
+        Connection conn = DatabaseConfig.getConnection(targetDb);
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setDate(1, Date.valueOf(from));
             ps.setDate(2, Date.valueOf(to));
 
@@ -168,6 +293,19 @@ public class MatrizVentasDAO {
                     rows.add(row);
                 }
             }
+        } finally {
+            // Restaurar siempre el catálogo por defecto antes de devolver la conexión al pool HikariCP
+            if (targetDb != null && !targetDb.isBlank()) {
+                String defaultDb = DatabaseConfig.getDefaultDatabase();
+                if (defaultDb != null && !defaultDb.isBlank() && !defaultDb.equalsIgnoreCase(targetDb)) {
+                    try {
+                        conn.setCatalog(defaultDb);
+                    } catch (SQLException e) {
+                        logger.warn("No se pudo restaurar el catálogo a {}: {}", defaultDb, e.getMessage());
+                    }
+                }
+            }
+            conn.close();
         }
         return rows;
     }

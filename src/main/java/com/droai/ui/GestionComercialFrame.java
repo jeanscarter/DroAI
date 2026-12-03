@@ -519,7 +519,8 @@ public class GestionComercialFrame extends JFrame {
                     rawData = get();
                     poblarCombosFiltros();
                     aplicarFiltros();
-                    Toast.show("✔ " + rawData.size() + " renglones facturados cargados.", Toast.Type.SUCCESS);
+                    String dbs = MatrizVentasDAO.describeDatabasesForRange(from, to);
+                    Toast.show("✔ " + rawData.size() + " renglones facturados cargados [" + dbs + "].", Toast.Type.SUCCESS);
                 } catch (Exception ex) {
                     ex.printStackTrace();
                     Toast.show("✘ Error al consultar la base de datos: " + ex.getMessage(), Toast.Type.ERROR);

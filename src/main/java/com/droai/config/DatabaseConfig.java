@@ -132,6 +132,10 @@ public class DatabaseConfig {
         return dataSource;
     }
 
+    public static String getDefaultDatabase() {
+        return DATABASE;
+    }
+
     public static java.sql.Connection getConnection() throws java.sql.SQLException {
         return getConnection(null);
     }
