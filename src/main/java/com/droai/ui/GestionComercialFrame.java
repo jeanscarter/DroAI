@@ -53,6 +53,8 @@ public class GestionComercialFrame extends JFrame {
     private final JComboBox<String> cmbFiltroProveedor;
     private final JComboBox<String> cmbFiltroCliente;
     private final JButton btnLimpiarFiltros;
+    private final JCheckBox chkExcluirDevueltas;
+    private final JLabel lblDevueltasInfo;
 
     // 12 KPIs Labels
     private final JLabel lblKpiTotalVentas;
@@ -189,6 +191,17 @@ public class GestionComercialFrame extends JFrame {
         btnLimpiarFiltros.setFocusPainted(false);
         btnLimpiarFiltros.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btnLimpiarFiltros.addActionListener(e -> resetearFiltros());
+
+        chkExcluirDevueltas = new JCheckBox("Excluir facturas devueltas 100%", true);
+        chkExcluirDevueltas.setOpaque(false);
+        chkExcluirDevueltas.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        chkExcluirDevueltas.setForeground(tm.textPrimary());
+        chkExcluirDevueltas.setToolTipText("Activado: excluye facturas devueltas totalmente (Venta Real). Desactivado: Facturación Bruta exacta a Profit Plus.");
+        chkExcluirDevueltas.addActionListener(e -> aplicarFiltros());
+
+        lblDevueltasInfo = new JLabel("");
+        lblDevueltasInfo.setFont(new Font("Segoe UI", Font.ITALIC, 11));
+        lblDevueltasInfo.setForeground(tm.greenAccent());
 
         root.add(buildFiltrosPanel(), "growx, gapx 20 20");
 
@@ -408,7 +421,7 @@ public class GestionComercialFrame extends JFrame {
     private JPanel buildFiltrosPanel() {
         RoundedPanel pnl = new RoundedPanel(12, true);
         pnl.setBackground(tm.cardBg());
-        pnl.setLayout(new MigLayout("insets 12 16 12 16, gap 10, fillx", "[grow][grow][grow][grow][grow][]", "[]2[]"));
+        pnl.setLayout(new MigLayout("insets 10 16 10 16, gap 8, fillx", "[grow][grow][grow][grow][grow][]", "[]2[]6[]"));
         pnl.setBorder(BorderFactory.createLineBorder(tm.cardBorder()));
 
         pnl.add(createFilterLabel("📅 MES:"));
@@ -423,7 +436,13 @@ public class GestionComercialFrame extends JFrame {
         pnl.add(cmbFiltroZona, "growx");
         pnl.add(cmbFiltroProveedor, "growx");
         pnl.add(cmbFiltroCliente, "growx");
-        pnl.add(btnLimpiarFiltros);
+        pnl.add(btnLimpiarFiltros, "wrap");
+
+        JPanel devBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        devBar.setOpaque(false);
+        devBar.add(chkExcluirDevueltas);
+        devBar.add(lblDevueltasInfo);
+        pnl.add(devBar, "span 6, growx");
 
         return pnl;
     }
@@ -578,7 +597,26 @@ public class GestionComercialFrame extends JFrame {
 
         DateTimeFormatter monthFmt = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.of("es", "VE"));
 
+        boolean excluirDevueltas = chkExcluirDevueltas == null || chkExcluirDevueltas.isSelected();
+        Set<String> devDocsEnRango = new HashSet<>();
+        for (MatrizVentasRow r : rawData) {
+            if (r.isFacturaDevueltaTotal() && r.getNumero() != null) {
+                devDocsEnRango.add(r.getNumero().trim());
+            }
+        }
+        if (lblDevueltasInfo != null) {
+            if (!devDocsEnRango.isEmpty()) {
+                lblDevueltasInfo.setText(excluirDevueltas
+                        ? "✔ " + devDocsEnRango.size() + " factura(s) devuelta(s) 100% excluida(s) de los totales"
+                        : "⚠ Incluyendo " + devDocsEnRango.size() + " factura(s) devuelta(s) 100% (Facturación Bruta Profit)");
+                lblDevueltasInfo.setForeground(excluirDevueltas ? tm.greenAccent() : tm.orangeAccent());
+            } else {
+                lblDevueltasInfo.setText("");
+            }
+        }
+
         filteredData = rawData.stream().filter(r -> {
+            if (excluirDevueltas && r.isFacturaDevueltaTotal()) return false;
             if (selMes != null && !selMes.startsWith("Todos")) {
                 try {
                     LocalDate d = LocalDate.parse(r.getFecha().substring(0, 10));

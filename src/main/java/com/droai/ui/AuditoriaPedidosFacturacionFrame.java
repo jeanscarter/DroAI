@@ -1,10 +1,15 @@
 package com.droai.ui;
 
+import com.droai.dao.AnularFacturaDuplicadaDAO;
+import com.droai.dao.AnularFacturaDuplicadaDAO.PedidoHermanoInfo;
+import com.droai.dao.AnularFacturaDuplicadaDAO.PrevalidacionAnulacion;
+import com.droai.dao.AnularFacturaDuplicadaDAO.ResultadoAnulacion;
 import com.droai.dao.AuditoriaPedidosFacturacionDAO;
 import com.droai.dao.SiadPedidosDAO;
 import com.droai.export.AuditoriaPedidosExporter;
 import com.droai.model.AuditoriaPedidoRenglonRow;
 import com.droai.model.AuditoriaPedidoRow;
+import com.droai.model.SesionUsuario;
 import com.droai.ui.components.RoundedPanel;
 import com.droai.ui.components.Toast;
 import com.droai.ui.util.IconHelper;
@@ -49,6 +54,7 @@ public class AuditoriaPedidosFacturacionFrame extends JFrame {
 
     private final ThemeManager tm = ThemeManager.get();
     private final AuditoriaPedidosFacturacionDAO dao = new AuditoriaPedidosFacturacionDAO();
+    private final AnularFacturaDuplicadaDAO anularDao = new AnularFacturaDuplicadaDAO();
 
     // Filtros
     private DatePicker dateDesde;
@@ -68,6 +74,7 @@ public class AuditoriaPedidosFacturacionFrame extends JFrame {
     private JLabel lblKpiMonto;
 
     private JButton btnResolverError;
+    private JButton btnAnularFactura;
 
     // Tablas
     private DefaultTableModel modelMaster;
@@ -318,13 +325,29 @@ public class AuditoriaPedidosFacturacionFrame extends JFrame {
         JPanel p = new JPanel(new BorderLayout());
         p.setOpaque(false);
 
-        JPanel headerMaster = new JPanel(new MigLayout("insets 0 0 6 0, fillx", "[]push[]", "[]"));
+        JPanel headerMaster = new JPanel(new MigLayout("insets 0 0 6 0, fillx", "[]push[]8[]", "[]"));
         headerMaster.setOpaque(false);
 
         JLabel lblSec = new JLabel("  Pedidos Web vs. Notas de Entrega Profit Plus");
         lblSec.setFont(new Font("Segoe UI", Font.BOLD, 13));
         lblSec.setForeground(tm.textPrimary());
         headerMaster.add(lblSec);
+
+        btnAnularFactura = new JButton("🚫 Anular Factura Duplicada");
+        btnAnularFactura.setFont(new Font("Segoe UI Emoji", Font.BOLD, 11));
+        btnAnularFactura.setBackground(new Color(185, 28, 28));
+        btnAnularFactura.setForeground(Color.WHITE);
+        btnAnularFactura.setFocusPainted(false);
+        btnAnularFactura.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btnAnularFactura.setEnabled(false);
+        btnAnularFactura.setToolTipText("Disponible solo cuando existe otro pedido con el mismo número y 1 letra de diferencia");
+        btnAnularFactura.addActionListener(e -> {
+            int row = tblMaster.getSelectedRow();
+            if (row >= 0 && row < listaFiltrada.size()) {
+                iniciarAnulacionFactura(listaFiltrada.get(row));
+            }
+        });
+        headerMaster.add(btnAnularFactura);
 
         btnResolverError = new JButton("🔧 Resolver Pedido Rebotado en SIAD");
         btnResolverError.setFont(new Font("Segoe UI", Font.BOLD, 11));
@@ -379,8 +402,10 @@ public class AuditoriaPedidosFacturacionFrame extends JFrame {
                     AuditoriaPedidoRow ped = listaFiltrada.get(row);
                     mostrarDetallePedido(ped);
                     btnResolverError.setEnabled("ERROR_SIAD".equals(ped.getEstado()));
+                    actualizarEstadoBotonAnular(ped);
                 } else {
                     btnResolverError.setEnabled(false);
+                    actualizarEstadoBotonAnular(null);
                 }
             }
         });
@@ -590,11 +615,13 @@ public class AuditoriaPedidosFacturacionFrame extends JFrame {
         if (!listaFiltrada.isEmpty()) {
             tblMaster.setRowSelectionInterval(0, 0);
             mostrarDetallePedido(listaFiltrada.get(0));
+            actualizarEstadoBotonAnular(listaFiltrada.get(0));
         } else {
             modelDetail.setRowCount(0);
             lblBannerPedido.setText("No hay pedidos para mostrar con el filtro actual");
             lblBannerCliente.setText("");
             lblBannerDiagnostico.setText("");
+            actualizarEstadoBotonAnular(null);
         }
     }
 
@@ -633,6 +660,288 @@ public class AuditoriaPedidosFacturacionFrame extends JFrame {
                 });
             }
         }
+    }
+
+    private void actualizarEstadoBotonAnular(AuditoriaPedidoRow ped) {
+        if (btnAnularFactura == null) return;
+        if (ped == null || ped.isAnulado() || "ERROR_SIAD".equals(ped.getEstado())
+                || ped.getFacturas() == null || ped.getFacturas().isBlank()) {
+            btnAnularFactura.setEnabled(false);
+            btnAnularFactura.setToolTipText("Seleccione un pedido facturado que tenga otro pedido con 1 letra de diferencia.");
+            return;
+        }
+        List<AuditoriaPedidoRow> hermanos = AnularFacturaDuplicadaDAO.buscarHermanosEnLista(ped, listaTodos);
+        if (hermanos.isEmpty()) {
+            btnAnularFactura.setEnabled(false);
+            btnAnularFactura.setToolTipText("No cumple la condición: no existe otro pedido con el mismo número y 1 letra de diferencia.");
+        } else {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < hermanos.size(); i++) {
+                if (i > 0) sb.append(", ");
+                sb.append(hermanos.get(i).getPedidoWeb());
+            }
+            btnAnularFactura.setEnabled(true);
+            btnAnularFactura.setToolTipText("Pedido hermano detectado (1 letra de diferencia): " + sb + ". Clic para validar y anular factura.");
+        }
+    }
+
+    private void iniciarAnulacionFactura(AuditoriaPedidoRow ped) {
+        if (ped == null) return;
+
+        // 1. Validar permisos (Nivel 0 o usuarios autorizados)
+        if (!SesionUsuario.isAutenticado() || SesionUsuario.current() == null) {
+            Toast.show("Debe iniciar sesión para anular facturas.", Toast.Type.WARNING);
+            return;
+        }
+        String coUsuario = SesionUsuario.current().getCoUsuario().trim().toUpperCase();
+        int nivel = SesionUsuario.current().getNivel();
+        if (!AnularFacturaDuplicadaDAO.USUARIOS_AUTORIZADOS.contains(coUsuario) && nivel > 0) {
+            JOptionPane.showMessageDialog(this,
+                    "<html><body style='width: 340px; font-family: sans-serif;'>"
+                            + "<h3 style='color: #ef4444; margin-bottom: 8px;'>🔒 Acceso Restringido</h3>"
+                            + "El usuario <b>" + coUsuario + "</b> no está autorizado para anular facturas en Profit Plus.<br><br>"
+                            + "<span style='color: #64748b;'>Autorizados:</span> Administradores (Nivel 0) o usuarios <b>"
+                            + String.join(", ", AnularFacturaDuplicadaDAO.USUARIOS_AUTORIZADOS) + "</b>.</body></html>",
+                    "Seguridad — Anulación de Facturas",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        // 2. Determinar qué factura del pedido se va a anular
+        String rawFacts = ped.getFacturas() != null ? ped.getFacturas().trim() : "";
+        if (rawFacts.isEmpty()) {
+            Toast.show("Este pedido no tiene facturas activas asociadas.", Toast.Type.WARNING);
+            return;
+        }
+        String[] parts = rawFacts.split("\\s*,\\s*");
+        String facturaElegida;
+        if (parts.length == 1) {
+            facturaElegida = parts[0].trim();
+        } else {
+            Object sel = JOptionPane.showInputDialog(this,
+                    "Este pedido tiene múltiples facturas asociadas.\nSeleccione la factura que desea prevalidar para anular:",
+                    "Seleccionar Factura",
+                    JOptionPane.QUESTION_MESSAGE, null, parts, parts[0]);
+            if (sel == null) return;
+            facturaElegida = sel.toString().trim();
+        }
+
+        // 3. Prevalidar en vivo contra DROA_A en segundo plano
+        btnAnularFactura.setEnabled(false);
+        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+
+        SwingWorker<PrevalidacionAnulacion, Void> w = new SwingWorker<>() {
+            @Override
+            protected PrevalidacionAnulacion doInBackground() throws Exception {
+                return anularDao.prevalidarAnulacion(facturaElegida, ped.getPedidoWeb(), ped.getNotaEntrega());
+            }
+
+            @Override
+            protected void done() {
+                setCursor(Cursor.getDefaultCursor());
+                actualizarEstadoBotonAnular(ped);
+                try {
+                    PrevalidacionAnulacion pre = get();
+                    mostrarDialogoConfirmacionAnulacion(ped, pre, coUsuario);
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(AuditoriaPedidosFacturacionFrame.this,
+                            "Error al prevalidar factura " + facturaElegida + ":\n" + ex.getMessage(),
+                            "Error de Validación", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        };
+        w.execute();
+    }
+
+    private void mostrarDialogoConfirmacionAnulacion(AuditoriaPedidoRow ped,
+                                                     PrevalidacionAnulacion pre,
+                                                     String coUsuario) {
+        JDialog dlg = new JDialog(this,
+                "🚫 Anular Factura Duplicada — " + pre.facturaNum(),
+                Dialog.ModalityType.APPLICATION_MODAL);
+        dlg.setSize(680, 560);
+        dlg.setLocationRelativeTo(this);
+        dlg.setLayout(new BorderLayout(10, 10));
+
+        JPanel content = new JPanel(new MigLayout("insets 14 16 10 16, fillx, wrap 1, gapy 8", "[grow, fill]", "[]"));
+
+        // Resumen de la factura
+        StringBuilder htmlInfo = new StringBuilder("<html><body style='font-family: Segoe UI, sans-serif; font-size: 11px;'>");
+        htmlInfo.append("<div style='font-size: 13px; font-weight: bold; margin-bottom: 6px;'>Factura N° ")
+                .append(pre.facturaNum())
+                .append(!pre.numControl().isEmpty() ? "  (Control: " + pre.numControl() + ")" : "")
+                .append("</div>");
+        htmlInfo.append("<b>Pedido Web:</b> ").append(ped.getPedidoWeb())
+                .append(" &nbsp;|&nbsp; <b>Nota Entrega:</b> ").append(ped.getNotaEntrega())
+                .append(" &nbsp;|&nbsp; <b>Fecha:</b> ").append(pre.fecEmis()).append("<br>");
+        htmlInfo.append("<b>Cliente:</b> ").append(pre.coCli()).append(" — ").append(pre.cliDes()).append("<br>");
+        htmlInfo.append("<b>Total Neto:</b> Bs ").append(DF_MONTO.format(pre.totalNetoBs()))
+                .append(" ($ ").append(DF_MONTO.format(pre.getTotalNetoUsd())).append(")")
+                .append(" &nbsp;|&nbsp; <b>Saldo:</b> Bs ").append(DF_MONTO.format(pre.saldoBs()))
+                .append(" ($ ").append(DF_MONTO.format(pre.getSaldoUsd())).append(")<br>");
+        if (!pre.notasAsociadasFactura().isEmpty()) {
+            htmlInfo.append("<b>Notas de Entrega en esta factura:</b> ")
+                    .append(String.join(", ", pre.notasAsociadasFactura())).append("<br>");
+        }
+        htmlInfo.append("</body></html>");
+
+        JLabel lblResumen = new JLabel(htmlInfo.toString());
+        lblResumen.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(tm.border()),
+                new EmptyBorder(8, 10, 8, 10)));
+        content.add(lblResumen, "growx");
+
+        // Pedidos hermanos detectados (condición de 1 letra de diferencia)
+        if (!pre.pedidosHermanos().isEmpty()) {
+            StringBuilder sbH = new StringBuilder("<html><body style='font-family: Segoe UI, sans-serif; font-size: 11px;'>");
+            sbH.append("<b style='color: #16a34a;'>✔ Condición verificada (mismo número con 1 letra de diferencia):</b><br>");
+            for (PedidoHermanoInfo h : pre.pedidosHermanos()) {
+                sbH.append("• Pedido <b>").append(h.pedidoWeb()).append("</b> — Nota <b>").append(h.notaEntrega()).append("</b>");
+                if (h.facturas() != null && !h.facturas().isBlank()) {
+                    sbH.append(" — Factura(s): <b>").append(h.facturas()).append("</b>");
+                }
+                sbH.append("<br>");
+            }
+            sbH.append("</body></html>");
+            JLabel lblHermano = new JLabel(sbH.toString());
+            lblHermano.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(new Color(22, 163, 74)),
+                    new EmptyBorder(6, 10, 6, 10)));
+            content.add(lblHermano, "growx");
+        }
+
+        // Bloqueos (si no puede anularse)
+        if (!pre.bloqueos().isEmpty()) {
+            StringBuilder sbB = new StringBuilder("<html><body style='font-family: Segoe UI, sans-serif; font-size: 11px; color: #dc2626;'>");
+            sbB.append("<b>⛔ NO SE PUEDE ANULAR ESTA FACTURA:</b><br>");
+            for (String b : pre.bloqueos()) {
+                sbB.append("• ").append(b).append("<br>");
+            }
+            sbB.append("</body></html>");
+            JLabel lblBloq = new JLabel(sbB.toString());
+            lblBloq.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(new Color(220, 38, 38)),
+                    new EmptyBorder(8, 10, 8, 10)));
+            content.add(lblBloq, "growx");
+        }
+
+        // Advertencias (ej. impresa o múltiples notas)
+        if (!pre.advertencias().isEmpty()) {
+            StringBuilder sbW = new StringBuilder("<html><body style='font-family: Segoe UI, sans-serif; font-size: 11px; color: #d97706;'>");
+            sbW.append("<b>⚠ Advertencias importantes:</b><br>");
+            for (String w : pre.advertencias()) {
+                sbW.append("• ").append(w).append("<br>");
+            }
+            sbW.append("</body></html>");
+            JLabel lblWarn = new JLabel(sbW.toString());
+            lblWarn.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(new Color(217, 119, 6)),
+                    new EmptyBorder(6, 10, 6, 10)));
+            content.add(lblWarn, "growx");
+        }
+
+        // Opciones si sí puede anularse
+        String primerHermano = !pre.pedidosHermanos().isEmpty() ? pre.pedidosHermanos().get(0).pedidoWeb() : "";
+        JCheckBox chkAnularNota = new JCheckBox(
+                "También anular la Nota de Entrega seleccionada (" + ped.getNotaEntrega() + ") y reintegrar su stock y lotes al almacén",
+                false);
+        chkAnularNota.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        chkAnularNota.setEnabled(pre.puedeAnular() && pre.puedeAnularNotaSeleccionada());
+        if (!pre.puedeAnularNotaSeleccionada() && pre.motivoNoAnularNota() != null && !pre.motivoNoAnularNota().isEmpty()) {
+            chkAnularNota.setToolTipText(pre.motivoNoAnularNota());
+        }
+
+        JTextField txtMotivo = new JTextField(
+                "Factura duplicada (pedido hermano " + primerHermano + " con 1 letra de diferencia)");
+        txtMotivo.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        txtMotivo.setEnabled(pre.puedeAnular());
+
+        JCheckBox chkConfirmo = new JCheckBox(
+                "Confirmo que deseo ANULAR la factura " + pre.facturaNum() + " en Profit Plus (usuario " + coUsuario + ")",
+                false);
+        chkConfirmo.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        chkConfirmo.setForeground(new Color(220, 38, 38));
+        chkConfirmo.setEnabled(pre.puedeAnular());
+
+        if (pre.puedeAnular()) {
+            content.add(chkAnularNota, "growx");
+            JPanel motRow = new JPanel(new MigLayout("insets 0, fillx", "[][grow, fill]", "[]"));
+            motRow.setOpaque(false);
+            motRow.add(new JLabel("Motivo (auditoría):"));
+            motRow.add(txtMotivo, "growx");
+            content.add(motRow, "growx");
+            content.add(chkConfirmo, "growx");
+        }
+
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
+        JButton btnEjecutar = new JButton("🚫 Ejecutar Anulación");
+        btnEjecutar.setFont(new Font("Segoe UI Emoji", Font.BOLD, 12));
+        btnEjecutar.setBackground(new Color(185, 28, 28));
+        btnEjecutar.setForeground(Color.WHITE);
+        btnEjecutar.setEnabled(false);
+
+        chkConfirmo.addActionListener(e -> btnEjecutar.setEnabled(pre.puedeAnular() && chkConfirmo.isSelected()));
+
+        JButton btnCancelar = new JButton("Cancelar");
+        btnCancelar.addActionListener(e -> dlg.dispose());
+
+        btnEjecutar.addActionListener(e -> {
+            String motivo = txtMotivo.getText().trim();
+            if (motivo.isEmpty()) {
+                JOptionPane.showMessageDialog(dlg, "Ingrese un motivo para el registro de auditoría.", "Validación", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            btnEjecutar.setEnabled(false);
+            btnCancelar.setEnabled(false);
+            dlg.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+
+            String maquina = SesionUsuario.current() != null ? SesionUsuario.current().getMaquina() : "DROAI";
+            boolean anularNota = chkAnularNota.isSelected();
+
+            SwingWorker<ResultadoAnulacion, Void> execWorker = new SwingWorker<>() {
+                @Override
+                protected ResultadoAnulacion doInBackground() throws Exception {
+                    return anularDao.anularFacturaDuplicada(
+                            pre.facturaNum(), ped.getPedidoWeb(), ped.getNotaEntrega(),
+                            anularNota, motivo, coUsuario, maquina);
+                }
+
+                @Override
+                protected void done() {
+                    dlg.setCursor(Cursor.getDefaultCursor());
+                    try {
+                        ResultadoAnulacion res = get();
+                        dlg.dispose();
+                        if (res.exito()) {
+                            JOptionPane.showMessageDialog(AuditoriaPedidosFacturacionFrame.this,
+                                    res.mensaje(),
+                                    "Anulación Completada", JOptionPane.INFORMATION_MESSAGE);
+                            consultarEnSegundoPlano();
+                        } else {
+                            JOptionPane.showMessageDialog(AuditoriaPedidosFacturacionFrame.this,
+                                    res.mensaje(),
+                                    "Anulación Bloqueada", JOptionPane.WARNING_MESSAGE);
+                        }
+                    } catch (Exception ex) {
+                        btnEjecutar.setEnabled(true);
+                        btnCancelar.setEnabled(true);
+                        JOptionPane.showMessageDialog(dlg,
+                                "Error al ejecutar anulación (se revirtieron todos los cambios):\n" + ex.getMessage(),
+                                "Error SQL", JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            };
+            execWorker.execute();
+        });
+
+        footer.add(btnEjecutar);
+        footer.add(btnCancelar);
+
+        JScrollPane spContent = new JScrollPane(content);
+        spContent.setBorder(null);
+        dlg.add(spContent, BorderLayout.CENTER);
+        dlg.add(footer, BorderLayout.SOUTH);
+        dlg.setVisible(true);
     }
 
     private void abrirResolverPedidoError(AuditoriaPedidoRow p) {

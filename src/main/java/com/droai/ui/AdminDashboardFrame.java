@@ -314,6 +314,14 @@ public class AdminDashboardFrame extends JFrame {
                 tm.tealAccent(),
                 this::abrirNotasEntregaPorRutas), "grow");
 
+        // ── Tarjeta 14: Guía de Despacho ──
+        content.add(createModuleCard(
+                "🚚",
+                "Guía de Despacho",
+                "Guía de despacho por rutas multi-zona y rango de fechas,\nflota editable (choferes/placas), impresión y Excel editable.",
+                tm.orangeAccent(),
+                this::abrirGuiaDespacho), "grow");
+
         JScrollPane scrollPane = new JScrollPane(content);
         scrollPane.setBorder(null);
         scrollPane.setOpaque(false);
@@ -642,6 +650,16 @@ public class AdminDashboardFrame extends JFrame {
     private void abrirNotasEntregaPorRutas() {
         SwingUtilities.invokeLater(() -> {
             NotaEntregaRutaFrame frame = new NotaEntregaRutaFrame();
+            frame.setVisible(true);
+        });
+    }
+
+    /**
+     * Abre el módulo de Guía de Despacho (facturas por rutas multi-zona, flota editable, impresión y Excel).
+     */
+    private void abrirGuiaDespacho() {
+        SwingUtilities.invokeLater(() -> {
+            GuiaDespachoFrame frame = new GuiaDespachoFrame();
             frame.setVisible(true);
         });
     }

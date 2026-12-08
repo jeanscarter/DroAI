@@ -52,7 +52,9 @@ public class MatrizVentasDAO {
                 r.co_alma AS almacen,
                 f.campo1 AS pedidoWeb,
                 f.campo2 AS origen,
-                f.campo3 AS usuarioWeb
+                f.campo3 AS usuarioWeb,
+                ISNULL(dev.cant_devuelta, 0) AS cantidadDevuelta,
+                ISNULL(devf.total_dev_fact, 0) AS totalDevFact
             FROM saFacturaVenta f
             JOIN saFacturaVentaReng r ON f.doc_num = r.doc_num
             LEFT JOIN saCliente c ON f.co_cli = c.co_cli
@@ -83,6 +85,20 @@ public class MatrizVentasDAO {
                 ) ranked
                 WHERE rn = 1
             ) ce ON a.rowguid = ce.cod_articulo_rowguid
+            LEFT JOIN (
+                SELECT dr.rowguid_doc, SUM(ISNULL(dr.total_art, 0)) AS cant_devuelta
+                FROM saDevolucionClienteReng dr
+                INNER JOIN saDevolucionCliente d ON dr.doc_num = d.doc_num
+                WHERE ISNULL(d.anulado, 0) = 0 AND RTRIM(dr.tipo_doc) = 'FACT' AND dr.rowguid_doc IS NOT NULL
+                GROUP BY dr.rowguid_doc
+            ) dev ON r.rowguid = dev.rowguid_doc
+            LEFT JOIN (
+                SELECT RTRIM(dr.num_doc) AS fact_num, SUM(ISNULL(dr.total_art, 0)) AS total_dev_fact
+                FROM saDevolucionClienteReng dr
+                INNER JOIN saDevolucionCliente d ON dr.doc_num = d.doc_num
+                WHERE ISNULL(d.anulado, 0) = 0 AND RTRIM(dr.tipo_doc) = 'FACT'
+                GROUP BY RTRIM(dr.num_doc)
+            ) devf ON RTRIM(f.doc_num) = devf.fact_num
             WHERE CONVERT(date, f.fec_emis) BETWEEN ? AND ? AND ISNULL(f.anulado, 0) = 0
             ORDER BY f.fec_emis DESC, f.doc_num DESC
             """;
@@ -151,7 +167,9 @@ public class MatrizVentasDAO {
                 ISNULL(RTRIM(r.co_alma), '') AS almacen,
                 ISNULL(RTRIM(f.campo1), '') AS pedidoWeb,
                 ISNULL(RTRIM(f.campo2), '') AS origen,
-                ISNULL(RTRIM(f.campo3), '') AS usuarioWeb
+                ISNULL(RTRIM(f.campo3), '') AS usuarioWeb,
+                0 AS cantidadDevuelta,
+                ISNULL(devf.total_dev_fact, 0) AS totalDevFact
             FROM factura f
             JOIN reng_fac r ON f.fact_num = r.fact_num
             LEFT JOIN clientes c ON f.co_cli = c.co_cli
@@ -168,6 +186,13 @@ public class MatrizVentasDAO {
                 FROM st_almac
                 GROUP BY co_art, co_alma
             ) sa ON a.co_art = sa.co_art AND r.co_alma = sa.co_alma
+            LEFT JOIN (
+                SELECT r2.num_doc AS fact_num, SUM(ISNULL(r2.total_art, 0)) AS total_dev_fact
+                FROM reng_dvc r2
+                INNER JOIN dev_cli d2 ON r2.fact_num = d2.fact_num
+                WHERE ISNULL(d2.anulada, 0) = 0 AND RTRIM(r2.tipo_doc) = 'F'
+                GROUP BY r2.num_doc
+            ) devf ON f.fact_num = devf.fact_num
             WHERE CONVERT(date, f.fec_emis) BETWEEN ? AND ? AND ISNULL(f.anulada, 0) = 0
             ORDER BY f.fec_emis DESC, f.fact_num DESC
             """;
@@ -236,6 +261,8 @@ public class MatrizVentasDAO {
         boolean isLegacy2k8 = LEGACY_2K8_DB.equalsIgnoreCase(targetDb);
         String sql = isLegacy2k8 ? SQL_MATRIZ_VENTAS_2K8 : SQL_MATRIZ_VENTAS;
         List<MatrizVentasRow> rows = new ArrayList<>();
+        java.util.Map<String, Double> totalFactUdsByDoc = new java.util.HashMap<>();
+        java.util.Map<String, Double> totalDevFactByDoc = new java.util.HashMap<>();
         logger.info("Consultando Matriz de Ventas en BD [{}] ({}) del {} al {}",
                 targetDb != null ? targetDb : "DEFAULT", isLegacy2k8 ? "2K8" : "2K12", from, to);
 
@@ -289,8 +316,21 @@ public class MatrizVentasDAO {
                     row.setPedidoWeb(rs.getString("pedidoWeb"));
                     row.setOrigen(rs.getString("origen"));
                     row.setUsuarioWeb(rs.getString("usuarioWeb"));
+                    row.setCantidadDevuelta(getSafeDouble(rs, "cantidadDevuelta", docNum));
+
+                    String docKey = docNum != null ? docNum.trim() : "";
+                    totalFactUdsByDoc.merge(docKey, row.getCantidad(), Double::sum);
+                    totalDevFactByDoc.putIfAbsent(docKey, getSafeDouble(rs, "totalDevFact", docNum));
 
                     rows.add(row);
+                }
+            }
+            for (MatrizVentasRow row : rows) {
+                String docKey = row.getNumero() != null ? row.getNumero().trim() : "";
+                double totFact = totalFactUdsByDoc.getOrDefault(docKey, 0.0);
+                double totDev = totalDevFactByDoc.getOrDefault(docKey, 0.0);
+                if (totFact > 0.0001 && totDev >= totFact - 0.0001) {
+                    row.setFacturaDevueltaTotal(true);
                 }
             }
         } finally {

@@ -1,6 +1,7 @@
 package com.droai.ui;
 
 import com.droai.dao.MatrizVentasDAO;
+import com.droai.model.MatrizVentasRow;
 import com.droai.service.MonitorService;
 import com.droai.service.MonitorService.MonitorResult;
 import com.droai.ui.components.RoundedPanel;
@@ -43,6 +44,8 @@ public class MonitorSituacionalFrame extends JFrame {
     private final DatePicker dateDesde;
     private final DatePicker dateHasta;
     private JToggleButton btnBs, btnUsd;
+    private JCheckBox chkExcluirDevueltas;
+    private JLabel lblDevueltasBadge;
     private final JLabel lblMontoTotal, lblDocumentos, lblUnidades;
     private final MonitorSituacionalTableModel tableModel;
     private final JTable table;
@@ -50,6 +53,7 @@ public class MonitorSituacionalFrame extends JFrame {
 
     // ── Estado ──
     private boolean monedaBs = true;
+    private java.util.List<MatrizVentasRow> allRawRows = new java.util.ArrayList<>();
     private MonitorResult lastResult;
 
     public MonitorSituacionalFrame() {
@@ -191,7 +195,7 @@ public class MonitorSituacionalFrame extends JFrame {
         filtros.setBackground(tm.cardBg());
         filtros.setLayout(new MigLayout(
                 "insets 14 20 14 20, gap 12",
-                "[]8[]12[]8[]24[]4[]push[]",
+                "[]8[]12[]8[]16[]4[]16[]8[]push[]",
                 "[]"));
 
         JLabel lblPeriodo = new JLabel("Periodo a Analizar");
@@ -233,6 +237,19 @@ public class MonitorSituacionalFrame extends JFrame {
         monedaPanel.add(btnBs);
         monedaPanel.add(btnUsd);
         filtros.add(monedaPanel);
+
+        chkExcluirDevueltas = new JCheckBox("Excluir facturas devueltas 100%", true);
+        chkExcluirDevueltas.setOpaque(false);
+        chkExcluirDevueltas.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        chkExcluirDevueltas.setForeground(tm.textPrimary());
+        chkExcluirDevueltas.setToolTipText("Activado: excluye facturas devueltas al 100% (Venta Neta). Desactivado: Facturación Bruta exacta a Profit Plus.");
+        chkExcluirDevueltas.addActionListener(e -> recalcularVistaLocal());
+        filtros.add(chkExcluirDevueltas);
+
+        lblDevueltasBadge = new JLabel("");
+        lblDevueltasBadge.setFont(new Font("Segoe UI", Font.ITALIC, 11));
+        lblDevueltasBadge.setForeground(tm.orangeAccent());
+        filtros.add(lblDevueltasBadge);
 
         // Botón Procesar
         JButton btnProcesar = new JButton("🔄  Procesar");
@@ -322,7 +339,8 @@ public class MonitorSituacionalFrame extends JFrame {
         btnVerMas.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btnVerMas.addActionListener(e -> {
             if ("Monto Total".equals(title) && lastResult != null) {
-                DetalleMonitorDialog dialog = new DetalleMonitorDialog(this, lastResult, monedaBs);
+                DetalleMonitorDialog dialog = new DetalleMonitorDialog(
+                        this, lastResult, monedaBs, dateDesde.getDate(), dateHasta.getDate());
                 dialog.setVisible(true);
             } else if (lastResult == null) {
                 Toast.show("Procese los datos primero para ver el detalle", Toast.Type.WARNING);
@@ -419,21 +437,26 @@ public class MonitorSituacionalFrame extends JFrame {
 
         Toast.show("Procesando datos del período " + desde + " al " + hasta + "...", Toast.Type.INFO);
 
-        new SwingWorker<MonitorResult, Void>() {
+        new SwingWorker<java.util.List<MatrizVentasRow>, Void>() {
             @Override
-            protected MonitorResult doInBackground() throws Exception {
-                return monitorService.procesar(desde, hasta);
+            protected java.util.List<MatrizVentasRow> doInBackground() throws Exception {
+                return monitorService.fetchRawRows(desde, hasta);
             }
 
             @Override
             protected void done() {
                 try {
-                    lastResult = get();
-                    actualizarKpis();
-                    tableModel.setData(lastResult.agrupaciones());
+                    allRawRows = get();
+                    recalcularVistaLocal();
+                    int devCount = MonitorService.contarFacturasDevueltasTotal(allRawRows);
                     String dbs = MatrizVentasDAO.describeDatabasesForRange(desde, hasta);
-                    Toast.show("Datos actualizados correctamente — "
-                            + lastResult.totalDocumentos() + " documentos procesados [" + dbs + "]", Toast.Type.SUCCESS);
+                    String devMsg = devCount > 0
+                            ? (chkExcluirDevueltas.isSelected()
+                                ? " (" + devCount + " devueltas 100% excluidas)"
+                                : " (incluye " + devCount + " devueltas 100%)")
+                            : "";
+                    Toast.show("Datos actualizados — "
+                            + lastResult.totalDocumentos() + " documentos" + devMsg + " [" + dbs + "]", Toast.Type.SUCCESS);
                 } catch (Exception ex) {
                     Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
                     Toast.show("Error al procesar: " + cause.getMessage(), Toast.Type.ERROR);
@@ -441,6 +464,32 @@ public class MonitorSituacionalFrame extends JFrame {
                 }
             }
         }.execute();
+    }
+
+    /**
+     * Recalcula KPIs y tabla al instante al activar/desactivar la exclusión de facturas devueltas.
+     */
+    private void recalcularVistaLocal() {
+        if (allRawRows == null || allRawRows.isEmpty()) {
+            if (lblDevueltasBadge != null) lblDevueltasBadge.setText("");
+            return;
+        }
+        boolean excluir = chkExcluirDevueltas == null || chkExcluirDevueltas.isSelected();
+        lastResult = monitorService.procesarDesdeFilas(allRawRows, excluir);
+        actualizarKpis();
+        tableModel.setData(lastResult.agrupaciones());
+
+        int devCount = MonitorService.contarFacturasDevueltasTotal(allRawRows);
+        if (lblDevueltasBadge != null) {
+            if (devCount > 0) {
+                lblDevueltasBadge.setText(excluir
+                        ? "↩ " + devCount + " devuelta(s) 100% excluida(s)"
+                        : "⚠ Incluye " + devCount + " devuelta(s) 100% (Bruto Profit)");
+                lblDevueltasBadge.setForeground(excluir ? tm.greenAccent() : tm.orangeAccent());
+            } else {
+                lblDevueltasBadge.setText("");
+            }
+        }
     }
 
     /**

@@ -54,6 +54,8 @@ public class MatrizVentasRow {
     private String grupoCliente;
     private String codCliente;
     private String condicionPago;
+    private double cantidadDevuelta;
+    private boolean facturaDevueltaTotal;
 
     public MatrizVentasRow() {
     }
@@ -477,6 +479,26 @@ public class MatrizVentasRow {
 
     public void setCondicionPago(String condicionPago) {
         this.condicionPago = condicionPago;
+    }
+
+    public double getCantidadDevuelta() {
+        return cantidadDevuelta;
+    }
+
+    public void setCantidadDevuelta(double cantidadDevuelta) {
+        this.cantidadDevuelta = cantidadDevuelta;
+    }
+
+    public boolean isFacturaDevueltaTotal() {
+        return facturaDevueltaTotal;
+    }
+
+    public void setFacturaDevueltaTotal(boolean facturaDevueltaTotal) {
+        this.facturaDevueltaTotal = facturaDevueltaTotal;
+    }
+
+    public double getCantidadNeta() {
+        return Math.max(0.0, cantidad - cantidadDevuelta);
     }
 
     public String getMes() {

@@ -74,23 +74,54 @@ public class MonitorService {
     ) {}
 
     /**
-     * Procesa los datos de ventas para el período especificado.
-     *
-     * @param desde fecha de inicio del período (inclusive).
-     * @param hasta fecha de fin del período (inclusive).
-     * @return resultado con KPIs y agrupaciones.
-     * @throws SQLException si ocurre un error de BD.
-     * @throws IllegalArgumentException si las fechas son inválidas.
+     * Consulta los renglones brutos de ventas para el período especificado.
      */
-    public MonitorResult procesar(LocalDate desde, LocalDate hasta) throws SQLException {
+    public List<MatrizVentasRow> fetchRawRows(LocalDate desde, LocalDate hasta) throws SQLException {
         if (desde == null || hasta == null) {
             throw new IllegalArgumentException("Las fechas 'desde' y 'hasta' no pueden ser nulas.");
         }
         if (desde.isAfter(hasta)) {
             throw new IllegalArgumentException("La fecha 'desde' no puede ser posterior a 'hasta'.");
         }
+        return matrizVentasDAO.fetchMatrizVentas(desde, hasta);
+    }
 
-        List<MatrizVentasRow> rows = matrizVentasDAO.fetchMatrizVentas(desde, hasta);
+    /**
+     * Procesa los datos de ventas para el período especificado (excluyendo facturas devueltas 100% por defecto).
+     */
+    public MonitorResult procesar(LocalDate desde, LocalDate hasta) throws SQLException {
+        return procesar(desde, hasta, true);
+    }
+
+    /**
+     * Procesa los datos de ventas para el período especificado.
+     *
+     * @param desde fecha de inicio del período (inclusive).
+     * @param hasta fecha de fin del período (inclusive).
+     * @param excluirDevueltasTotal si es {@code true}, excluye facturas devueltas al 100% (ej. reemplazadas por devolución/NC).
+     */
+    public MonitorResult procesar(LocalDate desde, LocalDate hasta, boolean excluirDevueltasTotal) throws SQLException {
+        List<MatrizVentasRow> allRows = fetchRawRows(desde, hasta);
+        return procesarDesdeFilas(allRows, excluirDevueltasTotal);
+    }
+
+    /**
+     * Recalcula KPIs y agrupaciones instantáneamente en memoria a partir de las filas ya consultadas.
+     */
+    public MonitorResult procesarDesdeFilas(List<MatrizVentasRow> allRows, boolean excluirDevueltasTotal) {
+        List<MatrizVentasRow> rows;
+        if (allRows == null || allRows.isEmpty()) {
+            rows = new ArrayList<>();
+        } else if (excluirDevueltasTotal) {
+            rows = new ArrayList<>(allRows.size());
+            for (MatrizVentasRow r : allRows) {
+                if (!r.isFacturaDevueltaTotal()) {
+                    rows.add(r);
+                }
+            }
+        } else {
+            rows = allRows;
+        }
 
         // ── KPIs ──
         double montoTotal = 0;
@@ -148,6 +179,20 @@ public class MonitorService {
                 agrupaciones,
                 rows
         );
+    }
+
+    /**
+     * Cuenta cuántas facturas únicas fueron devueltas al 100% en la lista de renglones.
+     */
+    public static int contarFacturasDevueltasTotal(List<MatrizVentasRow> allRows) {
+        if (allRows == null || allRows.isEmpty()) return 0;
+        Set<String> devDocs = new HashSet<>();
+        for (MatrizVentasRow r : allRows) {
+            if (r.isFacturaDevueltaTotal() && r.getNumero() != null) {
+                devDocs.add(r.getNumero().trim());
+            }
+        }
+        return devDocs.size();
     }
 
     /**
